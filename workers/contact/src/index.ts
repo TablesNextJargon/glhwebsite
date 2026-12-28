@@ -12,8 +12,15 @@ interface Verification {
 const MAX_BODY_BYTES = 16384;
 const enquiryTypes = new Set(['Booking', 'Collaboration', 'Press', 'Other']);
 
-function respond(request: Request, status: number, message: string): Response {
-  const headers = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
+function respond(
+  request: Request,
+  status: number,
+  message: string,
+  extraHeaders: Record<string, string> = {},
+): Response {
+  const headers = {
+    'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...extraHeaders,
+  };
   if (request.headers.get('Accept')?.includes('text/html')) {
     if (status === 200) {
       return new Response(null, {
@@ -79,11 +86,23 @@ export async function handleContact(
       ? `http://${hostname}:3000` : `https://${hostname}`,
   ));
   if (!env.TURNSTILE_SECRET || !env.EMAIL || !env.CONTACT_TO ||
-      !env.CONTACT_FROM || !hostnames.size) {
+      !env.CONTACT_FROM || !env.RATE_LIMIT || !hostnames.size) {
     return respond(request, 503, 'The contact form is temporarily unavailable. Please try again later.');
   }
   if (!origins.has(request.headers.get('Origin') || '')) {
     return respond(request, 403, 'Please submit your message from the contact page.');
+  }
+  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+  let withinLimit = false;
+  try {
+    withinLimit = (await env.RATE_LIMIT.limit({ key: ip })).success;
+  } catch {
+    return respond(request, 503, 'The contact form is temporarily unavailable. Please try again later.');
+  }
+  if (!withinLimit) {
+    return respond(request, 429, 'Too many attempts. Please wait a minute and try again.', {
+      'Retry-After': '60',
+    });
   }
   if (Number(request.headers.get('Content-Length')) > MAX_BODY_BYTES) {
     return respond(request, 413, 'Your message is too large. Please shorten it and try again.');
@@ -170,8 +189,10 @@ export async function handleContact(
   }
 }
 
-export default {
+const worker = {
   fetch(request: Request, env: ContactEnv): Promise<Response> {
     return handleContact(request, env);
   },
 };
+
+export default worker;

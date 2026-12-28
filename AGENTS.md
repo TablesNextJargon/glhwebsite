@@ -38,7 +38,6 @@ The application includes functionality for manually adding concerts via a text f
 - **File-based Management**: Manual concerts stored in `concerts.txt` file
 - **Format**: `Date|Venue|City|Link` (pipe-separated values)
 - **Data Loading**: File loaded at runtime and merged with scraped data
-- **Visual Indicators**: Manual concerts shown with green "MANUAL" badges and yellow background
 - **Sorting**: All concerts (scraped + manual) sorted by date automatically
 
 ## Code Style Guidelines
@@ -58,8 +57,7 @@ import { useState, useEffect } from 'react';
 import { NextPage } from 'next';
 
 // 2. Third-party libraries (alphabetical)
-import axios from 'axios';
-import cheerio from 'cheerio';
+import * as cheerio from 'cheerio/slim';
 
 // 3. Internal imports (absolute paths preferred)
 import { Button } from '@/components/ui/button';
@@ -214,7 +212,6 @@ export type ApiResponse<T> = {
 - **TypeScript**: Type safety
 - **ESLint**: Code linting (Next.js config)
 - **Prettier**: Code formatting
-- **Axios**: HTTP client for API calls
 - **Cheerio**: HTML parsing for web scraping
 
 ## Development Workflow

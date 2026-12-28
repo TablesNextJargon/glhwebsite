@@ -13,10 +13,15 @@ const validFields = {
 function harness(options = {}) {
   const sent = [];
   const verified = [];
+  const rateLimitKeys: string[] = [];
   const env = {
     CONTACT_TO: 'private@example.com', CONTACT_FROM: 'website@example.com',
     TURNSTILE_SECRET: 'test-secret', TURNSTILE_HOSTNAMES: 'www.georgehadow.com',
     EMAIL: { send: async message => { sent.push(message); return { messageId: 'test' }; } },
+    RATE_LIMIT: { limit: async ({ key }: { key: string }) => {
+      rateLimitKeys.push(key);
+      return { success: true };
+    } },
     ...options,
   };
   const verify = async (_url, init) => {
@@ -29,7 +34,7 @@ function harness(options = {}) {
       body: new URLSearchParams(fields),
     },
   );
-  return { env, sent, verified, verify, request };
+  return { env, sent, verified, verify, request, rateLimitKeys };
 }
 
 test('native form fields are forwarded only after verification, using a private recipient and Reply-To', async () => {
@@ -137,6 +142,25 @@ test('streamed oversized bodies are rejected even without a Content-Length', asy
   assert.equal(h.sent.length, 0);
 });
 
+test('rate limiting rejects bursts before verification and keys on client IP', async () => {
+  const blocked = harness({ RATE_LIMIT: { limit: async () => ({ success: false }) } });
+  const response = await handleContact(
+    blocked.request(validFields, { 'CF-Connecting-IP': '203.0.113.7' }),
+    blocked.env, blocked.verify,
+  );
+  assert.equal(response.status, 429);
+  assert.equal(response.headers.get('Retry-After'), '60');
+  assert.equal(blocked.verified.length, 0);
+  assert.equal(blocked.sent.length, 0);
+
+  const allowed = harness();
+  await handleContact(
+    allowed.request(validFields, { 'CF-Connecting-IP': '203.0.113.8' }),
+    allowed.env, allowed.verify,
+  );
+  assert.deepEqual(allowed.rateLimitKeys, ['203.0.113.8']);
+});
+
 test('foreign or missing origins and unsupported methods cannot send mail', async () => {
   const h = harness();
   for (const origin of ['', 'https://evil.example', 'http://www.georgehadow.com']) {
@@ -147,7 +171,10 @@ test('foreign or missing origins and unsupported methods cannot send mail', asyn
 });
 
 test('missing configuration and delivery failures never report success or expose addresses', async () => {
-  for (const options of [{ TURNSTILE_SECRET: '' }, { CONTACT_TO: '' }, { TURNSTILE_HOSTNAMES: '' }]) {
+  for (const options of [
+    { TURNSTILE_SECRET: '' }, { CONTACT_TO: '' }, { TURNSTILE_HOSTNAMES: '' },
+    { RATE_LIMIT: undefined },
+  ]) {
     const h = harness(options);
     assert.equal((await handleContact(h.request(), h.env, h.verify)).status, 503);
     assert.equal(h.sent.length, 0);

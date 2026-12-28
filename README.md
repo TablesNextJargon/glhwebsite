@@ -9,16 +9,13 @@ A Next.js web application that scrapes and displays upcoming concert dates for G
 - ⚡ Fast Next.js application with server-side rendering
 - 🔄 Automatic data fetching and display
 - 🎫 Direct links to ticket purchases
-- ➕ Manual concert addition and management
-- ✏️ Edit and delete manually added concerts
-- 💾 Local storage for manual concerts
-- 📅 Automatic sorting by date
+- ➕ Manual concert file and terminal helper
+- 📅 Automatic sorting into upcoming and past concerts
 
 ## Tech Stack
 
-- **Next.js** - React framework for production
+- **Next.js** - Static export of React pages
 - **React** - UI library
-- **Axios** - HTTP client for API requests
 - **Cheerio** - HTML parsing and scraping
 - **Cloudflare Pages** - Hosting and serverless API functions
 
@@ -53,15 +50,20 @@ npm run dev
 
 ```
 george-hadow-concerts/
-├── pages/
-│   ├── index.js          # Home page with concert display and manual management
-│   └── api/
-│       └── gigs.ts       # Development adapter for the shared concert loader
-├── public/               # Static assets
+├── pages/                # Next.js pages and local development API routes
+├── functions/api/        # Cloudflare Pages Functions for production
+├── lib/                  # Shared scraping, date, and header helpers
+├── components/           # Shared React components
+├── data/                 # Legacy manual concert JSON
+├── public/               # Static assets, including concerts.txt
+├── scripts/              # Concert helper CLI
+├── workers/contact/      # Private contact Worker
+├── styles/               # Global CSS
+├── tests/                # Hardening tests
 ├── package.json          # Dependencies and scripts
 ├── next.config.js        # Next.js configuration
-├── AGENTS.md            # Development guidelines for AI agents
-└── README.md            # This file
+├── AGENTS.md             # Development guidelines for AI agents
+└── README.md             # This file
 ```
 
 ## Manual Concert Management
@@ -98,22 +100,25 @@ For a non-technical step-by-step guide to share with the site owner, see
 
 The `concerts.txt` file must be placed in the `public/` directory to be accessible by the application.
 
-Manual concerts are visually distinguished with a green "MANUAL" badge and yellow background.
+Manual and scraped concerts are merged, deduplicated, and sorted chronologically.
 
 ## API Endpoints
 
 ### GET /api/gigs
 
-Returns upcoming concert information scraped from kuhnfumusic.com/tour-dates.
+Returns all merged concerts (upcoming and past), sorted chronologically. Ticket
+links are restricted to `http://` and `https://`.
 
 **Response Format:**
 ```json
 [
   {
-    "date": "Jan 15",
+    "date": "15.01.2027",
     "venue": "The Venue Name",
-    "city": "City, ST",
-    "link": "https://ticket-link.com"
+    "city": "City, Country",
+    "band": "KUHN FU",
+    "link": "https://ticket-link.com",
+    "source": "scraped"
   }
 ]
 ```
@@ -143,7 +148,8 @@ This project follows strict coding standards defined in `AGENTS.md`. Key guideli
 The site is hosted on Cloudflare Pages at https://www.georgehadow.com/.
 The apex domain redirects to `www`. Next.js exports static pages to `out/`;
 Pages Functions in `functions/api/` provide the live concert API and contact form.
-Concert data is cached at the edge for up to 24 hours and refreshed in the browser.
+Scraped concert data is refreshed at the edge every 24 hours and retained for up
+to 7 days, so the last good scrape keeps working if an upstream site is down.
 The exported concert page provides initial content before the live refresh.
 
 `lib/concerts.js` is the authoritative scraper for the build, development API,
@@ -151,7 +157,8 @@ and Pages Function. Manual gigs from `data/concerts-manual.json` and
 `public/concerts.txt` are merged and deduplicated before chronological sorting.
 Text entries use the documented `Date|Venue|City|Link` format and default to KUHN FU.
 The build and development API read the text file from disk; Pages reads the current
-deployed asset on every API request. Only scraped gigs enter the 24-hour edge cache.
+deployed asset on every API request. Only scraped gigs enter the edge cache; expired
+scrapes are refreshed and stale entries are served if the refresh fails.
 
 Security headers for exported pages and assets live in `public/_headers`.
 `functions/api/_middleware.ts` applies the matching policy to API responses,
@@ -195,9 +202,10 @@ above remains available for local deployments.
 The native `/contact` form posts name, reply email, enquiry type (Booking,
 Collaboration, Press, Other), subject, message, and `cf-turnstile-response` to
 `/api/contact`. Pages forwards it through the private `CONTACT_WORKER` service
-binding to `george-hadow-contact`. The Worker verifies Turnstile server-side
-(success, `contact` action, and an exact production hostname) before awaiting
-Cloudflare Email Service delivery. This account allows 1,000 messages/day and
+binding to `george-hadow-contact`. The Worker applies a per-IP rate limit
+(5 submissions per minute) using a Cloudflare Rate Limiting binding, then
+verifies Turnstile server-side (success, `contact` action, and an exact
+production hostname) before awaiting Cloudflare Email Service delivery. This account allows 1,000 messages/day and
 requires a verified recipient destination. The visitor's email becomes Reply-To.
 The recipient is `georgehadow@gmail.com`, stored only as a Worker secret; it is
 never returned in responses or included in the static site or browser bundle.
@@ -242,8 +250,9 @@ npm run contact:build
 npm run contact:deploy
 ```
 
-`workers/contact/cloudflare.config.ts` declares the Worker and its email binding.
-The build uses the Cloudflare Vite adapter. The initial setup stores secrets in
+`workers/contact/cloudflare.config.ts` declares the Worker, its email binding, and
+its rate-limit binding. The build uses the Cloudflare Vite adapter. Deploy the
+Worker after changing these settings so the live contact endpoint receives them. The initial setup stores secrets in
 `.contact-secrets.json` (gitignored, permissions 0600). To upload these when creating
 or rotating the Worker, run from `workers/contact/`:
 

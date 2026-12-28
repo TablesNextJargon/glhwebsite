@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/router';
 import Script from 'next/script';
 
 import Logo from '../components/Logo';
@@ -27,6 +28,7 @@ declare global {
 const sitekey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 
 export default function Contact() {
+  const router = useRouter();
   const container = useRef<HTMLDivElement>(null);
   const widget = useRef<string | null>(null);
   const submitting = useRef(false);
@@ -38,10 +40,14 @@ export default function Contact() {
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get('sent') === '1') {
-      setStatus({ success: true, message: 'Thank you! Your message has been sent.' });
       window.history.replaceState(null, '', '/contact');
     }
   }, []);
+
+  const sentFromRedirect = router.isReady && router.query.sent === '1';
+  const displayedStatus = status ?? (sentFromRedirect
+    ? { success: true, message: 'Thank you! Your message has been sent.' }
+    : null);
 
   useEffect(() => {
     if (!scriptReady || !sitekey || !container.current || !window.turnstile) return;
@@ -151,8 +157,8 @@ export default function Contact() {
             <button type="submit" disabled={isSubmitting || !token || !sitekey}>
               {isSubmitting ? 'Sending…' : 'Send message'}
             </button>
-            {status && <p className={status.success ? 'contact-status success' : 'contact-status error'}
-              role={status.success ? 'status' : 'alert'}>{status.message}</p>}
+            {displayedStatus && <p className={displayedStatus.success ? 'contact-status success' : 'contact-status error'}
+              role={displayedStatus.success ? 'status' : 'alert'}>{displayedStatus.message}</p>}
           </form>
         </main>
       </div>

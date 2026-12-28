@@ -9,6 +9,10 @@ export const contactWorker = defineWorker({
   observability: { enabled: true, traces: { enabled: true } },
   env: {
     EMAIL: bindings.sendEmail(),
+    RATE_LIMIT: bindings.rateLimit({
+      namespace: '428671',
+      simple: { limit: 5, period: 60 },
+    }),
     TURNSTILE_SECRET: bindings.secret(),
     CONTACT_TO: bindings.secret(),
     CONTACT_FROM: bindings.secret(),

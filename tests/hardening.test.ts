@@ -6,6 +6,7 @@ import { runInNewContext } from 'node:vm';
 import { onRequest as secureAPI } from '../functions/api/_middleware';
 import { onRequestGet } from '../functions/api/gigs';
 import { getAllConcerts, loadManualConcerts, scrapeConcerts } from '../lib/concerts';
+import { parseConcertDate } from '../lib/concert-dates';
 import { readManualConcertText } from '../lib/manual-concert-file';
 import { securityHeaders } from '../lib/security-headers';
 import { themeInitializationScript } from '../lib/theme-init';
@@ -58,6 +59,38 @@ test('static and API policies agree; API errors and redirects retain contracts',
     const response = await secureAPI({ request: new Request(url),
       next: async () => Response.json([]) });
     assert.equal(response.headers.has('Strict-Transport-Security'), false);
+  }
+});
+
+test('concert dates and ticket links are validated before display', async () => {
+  assert.equal(parseConcertDate('29.02.2028'), 20280229);
+  assert.equal(parseConcertDate('1.2.2027'), 20270201);
+  assert.equal(parseConcertDate('31.02.2030'), null);
+  assert.equal(parseConcertDate('not-a-date'), null);
+
+  const manual = loadManualConcerts([
+    '01.01.2030|Safe Venue|City|https://example.com/tickets',
+    '01.01.2030|Unsafe Venue|City|javascript:alert(1)',
+    '01.01.2030|Relative Venue|City|/tickets',
+    '31.02.2030|Impossible Venue|City|https://example.com',
+  ].join('\n'));
+  const byVenue = new Map(manual.map(gig => [gig.venue, gig]));
+  assert.equal(byVenue.get('Safe Venue')?.link, 'https://example.com/tickets');
+  assert.equal(byVenue.get('Unsafe Venue')?.link, '');
+  assert.equal(byVenue.get('Relative Venue')?.link, '');
+  assert.equal(byVenue.has('Impossible Venue'), false);
+
+  const originalFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async input => new Response(
+      String(input).includes('kuhnfumusic')
+        ? kuhnHTML.replace('/tickets', 'javascript:alert(1)')
+        : labHTML.replace('https://example.com', 'javascript:alert(1)'));
+    const gigs = await scrapeConcerts();
+    assert.ok(gigs.length >= 2);
+    assert.ok(gigs.every(gig => gig.link === ''));
+  } finally {
+    globalThis.fetch = originalFetch;
   }
 });
 
@@ -137,7 +170,53 @@ test('edge cache stores scraped gigs only; runtime text concerts stay fresh', as
     assert.ok((await second.json()).some((gig: { venue: string }) => gig.venue === 'Updated Venue'));
     assert.equal(calls, 2);
     const cached = await [...cache.values()][0].clone().json();
-    assert.ok(cached.every((gig: { source: string }) => gig.source !== 'manual'));
+    assert.equal(typeof cached.fetchedAt, 'number');
+    assert.ok(cached.gigs.every((gig: { source: string }) => gig.source !== 'manual'));
+  } finally {
+    globalThis.fetch = originalFetch;
+    Object.defineProperty(globalThis, 'caches', { configurable: true, value: originalCaches });
+  }
+});
+
+test('stale scraped cache survives scrape failures and is replaced on refresh', async () => {
+  const originalFetch = globalThis.fetch;
+  const originalCaches = globalThis.caches;
+  const cache = new Map<string, Response>();
+  const pending: Promise<unknown>[] = [];
+  const cacheKey = 'https://www.georgehadow.com/api/gigs/scraped';
+  const staleGig = {
+    date: '01.01.2027', venue: 'Stale Venue', city: 'Stale City',
+    band: 'KUHN FU', link: '', source: 'scraped',
+  };
+  try {
+    Object.defineProperty(globalThis, 'caches', { configurable: true, value: { default: {
+      async match(key: Request) { return cache.get(key.url)?.clone(); },
+      async put(key: Request, value: Response) { cache.set(key.url, value); },
+    } } });
+    const context = {
+      request: new Request('https://www.georgehadow.com/api/gigs'),
+      env: { ASSETS: { async fetch() { return new Response(''); } } },
+      waitUntil(promise: Promise<unknown>) { pending.push(promise); },
+    };
+
+    cache.set(cacheKey, Response.json({
+      gigs: [staleGig], fetchedAt: Date.now() - 2 * 24 * 60 * 60 * 1000,
+    }));
+    globalThis.fetch = async () => { throw new Error('Upstream offline'); };
+    const staleResponse = await onRequestGet(context);
+    assert.ok((await staleResponse.json()).some(
+      (gig: { venue: string }) => gig.venue === 'Stale Venue'));
+
+    cache.set(cacheKey, Response.json({ gigs: [staleGig], fetchedAt: 0 }));
+    globalThis.fetch = async input => new Response(
+      String(input).includes('kuhnfumusic') ? kuhnHTML : labHTML);
+    const freshResponse = await onRequestGet(context);
+    await Promise.all(pending);
+    const fresh = await freshResponse.json();
+    assert.ok(fresh.some((gig: { venue: string }) => gig.venue === 'Test Venue'));
+    assert.ok(!fresh.some((gig: { venue: string }) => gig.venue === 'Stale Venue'));
+    const updated = await cache.get(cacheKey)!.clone().json();
+    assert.ok(updated.gigs.some((gig: { venue: string }) => gig.venue === 'Test Venue'));
   } finally {
     globalThis.fetch = originalFetch;
     Object.defineProperty(globalThis, 'caches', { configurable: true, value: originalCaches });

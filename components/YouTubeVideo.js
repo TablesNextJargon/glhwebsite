@@ -51,13 +51,18 @@ export default function YouTubeVideo({ videoId, title }) {
       }}
       onClick={() => setIsLoaded(true)}
     >
+      {/* Remote YouTube thumbnail; Next image optimization is unused on the static site. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={`https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg`}
         alt=""
         loading="lazy"
         decoding="async"
         onError={(e) => {
-          e.target.src = `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`;
+          const image = e.currentTarget;
+          if (image.dataset.fallback) return;
+          image.dataset.fallback = 'true';
+          image.src = `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`;
         }}
         style={{
           width: '100%',

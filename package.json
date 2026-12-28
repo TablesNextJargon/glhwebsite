@@ -7,8 +7,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
-    "lint:fix": "next lint --fix",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
     "test:hardening": "tsc -p tests/tsconfig.json && node .next/hardening-tests/tests/hardening.test.js",
     "check:contact": "tsc -p workers/contact/tsconfig.json",
     "test:contact": "node --experimental-strip-types workers/contact/test/contact.test.ts",
@@ -18,19 +18,18 @@
     "contact:deploy": "cd workers/contact && cf deploy"
   },
   "dependencies": {
-    "axios": "^1.6.0",
     "cheerio": "^1.0.0-rc.12",
-    "next": "^14.0.0",
-    "react": "^18.0.0",
-    "react-dom": "^18.0.0"
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261125.1",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "cf": "^1.0.0-rc.6",
-    "eslint": "^8.0.0",
-    "eslint-config-next": "^14.0.0",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.3",
     "typescript": "^6.0.3"
   },
   "keywords": [
