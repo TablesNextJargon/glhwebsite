@@ -79,6 +79,8 @@ test('shared scraper merges text/JSON concerts, sorts, and isolates upstream fai
     assert.ok(manual.some(gig => gig.venue === 'Gramigna ARCI'));
     assert.equal(loadManualConcerts('# Comment\ninvalid\n\n').length,
       loadManualConcerts().length);
+    const banded = loadManualConcerts('01.01.2030|Test Hall|Test City||NEST\n');
+    assert.ok(banded.some(gig => gig.venue === 'Test Hall' && gig.band === 'NEST' && gig.link === ''));
 
     globalThis.fetch = async input => new Response(
       String(input).includes('kuhnfumusic') ? kuhnHTML : labHTML);

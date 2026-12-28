@@ -68,22 +68,30 @@ george-hadow-concerts/
 
 Manual concerts are managed via a text file in the repository. This approach is simpler and more maintainable than user interface forms.
 
+For a non-technical step-by-step guide to share with the site owner, see
+[`docs/updating-concerts.md`](docs/updating-concerts.md).
+
 ### Managing Manual Concerts
 
-1. **Edit the `public/concerts.txt` file** in the repository
-2. **Format**: `Date|Venue|City|Link` (one concert per line)
-3. **Example**:
+1. **Edit the `public/concerts.txt` file** in the repository (or directly on
+   GitHub in the browser; committing to `main` triggers the automatic deploy)
+2. Or use the helper: `npm run concert:add` (interactive) or
+   `npm run concert:add -- "DD.MM.YYYY" "Venue" "City" ["Link"] ["Band"]`
+3. **Format**: `Date|Venue|City|Link|Band` (one concert per line; link and band
+   are optional and band defaults to `KUHN FU`)
+4. **Example**:
    ```
    15.12.2024|Blue Note|New York, NY|https://example.com
-   20.12.2024|Jazz Cafe|London, UK|https://jazzcafe.com
+   20.12.2024|Jazz Cafe|London, UK|https://jazzcafe.com|NEST
    ```
 
 ### File Format Details
 
-- **Date**: Any text format (DD.MM.YYYY, "December 15", etc.)
+- **Date**: Required `DD.MM.YYYY` format (for example `05.02.2027`)
 - **Venue**: Name of the venue
 - **City**: City and optional state/country
 - **Link**: Optional ticket purchase URL
+- **Band**: Optional band/project name; defaults to `KUHN FU`
 - **Comments**: Lines starting with `#` are ignored
 
 ### File Location
@@ -175,7 +183,12 @@ npx wrangler pages deploy out --project-name george-hadow --branch main
 Run the upload from the repository root so the uploader includes `functions/`.
 Use `cf` for project and domain management; the Pages directory uploader uses
 Wrangler because `cf pages deployments create` only accepts already-uploaded assets.
-This project uses Direct Upload; Git pushes do not automatically deploy.
+
+GitHub Actions deploys automatically on every push to `main` using
+`.github/workflows/deploy-cloudflare-pages.yml` (about one minute), including
+edits made in the GitHub web interface. The workflow can also be started
+manually from the Actions tab with `workflow_dispatch`. The manual command
+above remains available for local deployments.
 
 ### Turnstile contact form
 

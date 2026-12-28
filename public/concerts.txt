@@ -1,5 +1,6 @@
 # Manual Concerts
-# Format: Date|Venue|City|Link
+# Format: Date|Venue|City|Link|Band (link and band optional; band defaults to KUHN FU)
+# Date must be DD.MM.YYYY
 # Example: 15.12.2024|Blue Note|New York, NY|https://example.com
 
 # Upcoming Concerts
