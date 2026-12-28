@@ -7,12 +7,12 @@ usually updates in about a minute.
 ## One-time setup
 
 1. Make sure your GitHub account has **Write access** to
-   `washwalk/glhwebsite`.
+   `TablesNextJargon/glhwebsite`.
 2. Clone the repository somewhere convenient (SSH or HTTPS, whichever you
    already use):
 
    ```bash
-   git clone git@github.com:washwalk/glhwebsite.git
+   git clone git@github.com:TablesNextJargon/glhwebsite.git
    cd glhwebsite
    ```
 
@@ -46,7 +46,7 @@ Details:
   changes, or try to add the same date/venue/city twice.
 
 After it reports success, wait for the newest run to turn green on the
-[deploy workflow page](https://github.com/washwalk/glhwebsite/actions/workflows/deploy-cloudflare-pages.yml),
+[deploy workflow page](https://github.com/TablesNextJargon/glhwebsite/actions/workflows/deploy-cloudflare-pages.yml),
 then refresh <https://www.georgehadow.com/concerts>.
 
 ## Editing the file by hand
@@ -98,7 +98,7 @@ that field empty; if the band is `KUHN FU`, the last field can be omitted:
 ## If the update does not appear
 
 - Check that the newest run on the
-  [deploy workflow page](https://github.com/washwalk/glhwebsite/actions/workflows/deploy-cloudflare-pages.yml)
+  [deploy workflow page](https://github.com/TablesNextJargon/glhwebsite/actions/workflows/deploy-cloudflare-pages.yml)
   succeeded. A red cross means the build failed; send the error to the site
   administrator.
 - Make sure the change was pushed to `main` and that the date uses dots

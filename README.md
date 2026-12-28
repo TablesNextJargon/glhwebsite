@@ -33,8 +33,8 @@ A Next.js web application that scrapes and displays upcoming concert dates for G
 
 1. Clone the repository:
 ```bash
-git clone https://github.com/washwalk/GLH-website.git
-cd GLH-website
+git clone https://github.com/TablesNextJargon/glhwebsite.git
+cd glhwebsite
 ```
 
 2. Install dependencies:

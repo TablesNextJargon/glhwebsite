@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const concertsFile = path.join(repoRoot, 'public', 'concerts.txt');
-const actionsUrl = 'https://github.com/washwalk/glhwebsite/actions/workflows/deploy-cloudflare-pages.yml';
+const actionsUrl = 'https://github.com/TablesNextJargon/glhwebsite/actions/workflows/deploy-cloudflare-pages.yml';
 const liveUrl = 'https://www.georgehadow.com/concerts';
 
 function usage() {
